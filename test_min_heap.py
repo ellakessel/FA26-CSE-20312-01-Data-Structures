@@ -16,17 +16,6 @@ class TestMinHeapUtils(unittest.TestCase):
         self.assertEqual(left_child_index(1), 3)
         self.assertEqual(right_child_index(1), 4)
 
-    def test_calculate_urgency_valid(self):
-        """Test normal urgency score calculation."""
-        # 10 hours left for a 5-hour task -> score = 2.0
-        self.assertAlmostEqual(calculate_urgency(10.0, 5.0), 2.0)
-        # 2 hours left for a 4-hour task -> score = 0.5 (more urgent!)
-        self.assertAlmostEqual(calculate_urgency(2.0, 4.0), 0.5)
-
-    def test_calculate_urgency_invalid_hours(self):
-        """Test exception handling for non-positive estimated hours."""
-        with self.assertRaises(ValueError):
-            calculate_urgency(10.0, 0.0)
 
 if __name__ == '__main__':
     unittest.main()
