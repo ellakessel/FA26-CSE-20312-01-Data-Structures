@@ -1,5 +1,6 @@
-
 from html import escape
+import calendar
+from datetime import datetime
 
 import streamlit as st
 from data_loader import load_tasks_from_json
@@ -12,7 +13,6 @@ from course_colors import get_course_color
 
 st.set_page_config(
     page_title="Workload Canvas",
-    page_icon="📚",
     layout="wide"
 )
 
@@ -26,8 +26,14 @@ st.markdown("""
         background-color: #F7F8FC;
     }
 
-    h1, h2, h3 {
-        color: #24324A;
+    h1, h2, h3, h4, h5, h6,
+    [data-testid="stHeading"] h1,
+    [data-testid="stHeading"] h2,
+    [data-testid="stHeading"] h3,
+    .stApp h1,
+    .stApp h2,
+    .stApp h3 {
+        color: #24324A !important;
     }
 
     div[data-testid="stMetric"] {
@@ -41,8 +47,8 @@ st.markdown("""
 
 # SIDEBAR
 
-st.sidebar.title("📚 Workload Canvas")
-st.sidebar.caption("Your academic workspace")
+st.sidebar.title("ND Task Manager")
+st.sidebar.caption("Academic workspace")
 
 page = st.sidebar.radio(
     "Navigation",
@@ -60,7 +66,7 @@ tasks = get_tasks()
 
 if page == "Dashboard":
 
-    st.title("Good afternoon! 👋")
+    st.title("Fall Semester Overview")
     st.write("Here's what's happening with your workload.")
 
     completed = [t for t in tasks if t.is_completed()]
@@ -76,7 +82,7 @@ if page == "Dashboard":
     st.divider()
 
     # Priority section
-    st.subheader("🔥 Highest Priority Tasks")
+    st.subheader("Highest Priority Tasks")
 
     heap = MinHeap()
 
@@ -95,9 +101,6 @@ if page == "Dashboard":
             with col1:
                 st.markdown(f"**{task.title}**")
                 st.caption(task.course_code)
-
-            with col2:
-                st.metric("Urgency", f"{urgency:.2f}")
 
             st.progress(min(max(task.percent_complete, 0), 1))
 
@@ -197,16 +200,137 @@ elif page == "My Tasks":
 # Calendar page
 
 elif page == "Calendar":
-
     st.title("Assignment Calendar")
-    st.write("Your upcoming deadlines.")
+    st.write("View assignments by their due date.")
 
-    upcoming = sorted(tasks, key=lambda t: t.due_date)
+    if "calendar_month" not in st.session_state:
+        today = datetime.now()
+        st.session_state.calendar_month = (today.year, today.month)
 
-    for task in upcoming:
-        st.write(
-            f"📅 **{task.due_date.strftime('%b %d')}** — "
-            f"{task.title} ({task.course_code})"
+    year, month = st.session_state.calendar_month
+
+    col_prev, col_today, col_next = st.columns([1, 1, 1])
+    with col_prev:
+        if st.button("‹ Previous", use_container_width=True):
+            month_index = year * 12 + month - 1
+            month_index -= 1
+            st.session_state.calendar_month = (
+                month_index // 12,
+                month_index % 12 + 1
+            )
+            st.rerun()
+    with col_today:
+        if st.button("Today", use_container_width=True):
+            today = datetime.now()
+            st.session_state.calendar_month = (today.year, today.month)
+            st.rerun()
+    with col_next:
+        if st.button("Next ›", use_container_width=True):
+            month_index = year * 12 + month - 1
+            month_index += 1
+            st.session_state.calendar_month = (
+                month_index // 12,
+                month_index % 12 + 1
+            )
+            st.rerun()
+
+    st.subheader(calendar.month_name[month] + f" {year}")
+
+    st.markdown("""
+    <style>
+        .calendar-weekdays, .calendar-week {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 6px;
+        }
+        .calendar-weekdays {
+            margin-bottom: 6px;
+            color: #596579;
+            font-weight: 700;
+            text-align: center;
+        }
+        .calendar-week {
+            margin-bottom: 6px;
+        }
+        .calendar-day, .calendar-empty {
+            min-height: 118px;
+            border-radius: 10px;
+            padding: 8px;
+            background: white;
+            border: 1px solid #E5E7EB;
+            overflow: hidden;
+        }
+        .calendar-empty {
+            background: #F2F4F8;
+            border-color: #F2F4F8;
+        }
+        .calendar-day.today {
+            border: 2px solid #1f77b4;
+        }
+        .calendar-date {
+            color: #24324A;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+        .calendar-event {
+            border-left: 4px solid;
+            border-radius: 5px;
+            padding: 5px 6px;
+            margin: 4px 0;
+            font-size: 0.78rem;
+            line-height: 1.2;
+            background: #F7F8FC;
+        }
+    </style>
+    """, unsafe_allow_html=True)
+
+    weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    st.markdown(
+        '<div class="calendar-weekdays">' +
+        "".join(f"<div>{day}</div>" for day in weekdays) +
+        "</div>",
+        unsafe_allow_html=True
+    )
+
+    today = datetime.now().date()
+    month_calendar = calendar.Calendar(firstweekday=6).monthdatescalendar(year, month)
+
+    for week in month_calendar:
+        cells = []
+        for day in week:
+            if day.month != month:
+                cells.append('<div class="calendar-empty"></div>')
+                continue
+
+            day_tasks = sorted(
+                (task for task in tasks if task.due_date.date() == day),
+                key=lambda task: task.due_date
+            )
+            today_class = " today" if day == today else ""
+            events = []
+
+            for task in day_tasks:
+                course_color = get_course_color(task.course_code)
+                events.append(
+                    '<div class="calendar-event" '
+                    f'style="border-left-color:{course_color};">'
+                    f'<strong>{escape(task.title)}</strong><br>'
+                    f'{escape(task.course_code)}'
+                    "</div>"
+                )
+
+            cells.append(
+                f'<div class="calendar-day{today_class}">'
+                f'<div class="calendar-date">{day.day}</div>'
+                + "".join(events) +
+                "</div>"
+            )
+
+        st.markdown(
+            '<div class="calendar-week">' +
+            "".join(cells) +
+            "</div>",
+            unsafe_allow_html=True
         )
 
 # -------------------------
