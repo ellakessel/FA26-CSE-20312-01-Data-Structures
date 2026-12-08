@@ -2,7 +2,6 @@
 min_heap.py
 custom Min-Heap implentation
 """
-from turtle import lt
 
 def parent_index(i: int) -> int: 
     if i <= 0:

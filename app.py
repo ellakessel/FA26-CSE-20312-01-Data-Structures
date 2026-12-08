@@ -1,4 +1,6 @@
 
+from html import escape
+
 import streamlit as st
 from data_loader import load_tasks_from_json
 from min_heap import MinHeap
@@ -105,40 +107,92 @@ if page == "Dashboard":
 
 elif page == "My Tasks":
 
-    st.title("My Assignments")
-    st.write("View your assignments and their progress.")
+    st.title("My To-Do Stack")
+    st.write("Your most urgent assignments are at the top.")
 
-    for task in sorted(
-        tasks,
-        key=lambda t: t.calc_urgency(),
+    remaining_tasks = sorted(
+        (
+            (task, task.calc_urgency())
+            for task in tasks
+            if not task.is_completed()
+        ),
+        key=lambda item: item[1],
         reverse=True
-    ):
+    )
+    completed_tasks = [
+        task for task in tasks if task.is_completed()
+    ]
 
-        with st.container(border=True):
+    if not tasks:
+        st.info("You don't have any assignments yet.")
+    else:
+        for position, (task, urgency) in enumerate(remaining_tasks, start=1):
+            course_color = get_course_color(task.course_code)
+            progress = min(max(task.percent_complete, 0), 1)
 
-            st.subheader(task.title)
-
-            col1, col2 = st.columns(2)
-
-            with col1:
-                st.write(f"**Course:** {task.course_code}")
-                st.write(f"**Due:** {task.due_date}")
-
-            with col2:
-                st.write(
-                    f"**Urgency:** {task.calc_urgency():.2f}"
-                )
-                st.write(
-                    f"**Estimated hours:** {task.estimated_hours}"
-                )
-
-            st.progress(
-                min(max(task.percent_complete, 0), 1)
+            st.markdown(
+                f"""
+                <div style="
+                    background: {course_color}14;
+                    border: 1px solid {course_color}55;
+                    border-left: 8px solid {course_color};
+                    border-radius: 12px;
+                    padding: 18px 22px;
+                    margin: 12px 0;
+                ">
+                    <div style="color: {course_color}; font-weight: 700;">
+                        #{position} · {escape(task.course_code)} ·
+                        Urgency {urgency:.2f}
+                    </div>
+                    <div style="
+                        color: #24324A;
+                        font-size: 1.2rem;
+                        font-weight: 700;
+                        margin: 6px 0;
+                    ">{escape(task.title)}</div>
+                    <div style="color: #596579;">
+                        Due {task.due_date.strftime("%b %d, %Y")} ·
+                        {task.estimated_hours:g} estimated hours ·
+                        {progress * 100:.0f}% complete
+                    </div>
+                    <div style="
+                        background: #FFFFFF;
+                        border-radius: 999px;
+                        height: 8px;
+                        margin-top: 12px;
+                        overflow: hidden;
+                    ">
+                        <div style="
+                            background: {course_color};
+                            height: 100%;
+                            width: {progress * 100:.0f}%;
+                        "></div>
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True
             )
 
-            st.caption(
-                f"{task.percent_complete * 100:.0f}% complete"
-            )
+        if completed_tasks:
+            st.subheader("Completed")
+            for task in completed_tasks:
+                course_color = get_course_color(task.course_code)
+                st.markdown(
+                    f"""
+                    <div style="
+                        background: #F3F4F6;
+                        border-left: 6px solid {course_color};
+                        border-radius: 10px;
+                        padding: 14px 18px;
+                        margin: 10px 0;
+                        color: #596579;
+                    ">
+                        <strong>{escape(task.title)}</strong>
+                        <span> · {escape(task.course_code)} · Completed</span>
+                    </div>
+                    """,
+                    unsafe_allow_html=True
+                )
 
 # Calendar page
 
