@@ -1,11 +1,11 @@
 from html import escape
 import calendar
-from datetime import datetime
+from datetime import datetime, time
 
 import streamlit as st
-from data_loader import load_tasks_from_json
+from data_loader import add_task_to_json, load_tasks_from_json
 from min_heap import MinHeap
-from course_colors import get_course_color
+from course_colors import COURSE_COLOR_MAP, get_course_color
 
 # -------------------------
 # PAGE CONFIGURATION
@@ -112,6 +112,41 @@ elif page == "My Tasks":
 
     st.title("My To-Do Stack")
     st.write("Your most urgent assignments are at the top.")
+
+    with st.expander("Add a task", expanded=False):
+        with st.form("add_task_form"):
+            title = st.text_input("Task name")
+            course_code = st.selectbox(
+                "Class",
+                sorted(
+                    code for code in COURSE_COLOR_MAP
+                    if code != "DEFAULT"
+                )
+            )
+            due_date = st.date_input("Due date")
+            due_time = st.time_input("Due time", value=time(23, 59))
+            estimated_hours = st.number_input(
+                "Estimated hours",
+                min_value=0.25,
+                value=1.0,
+                step=0.25
+            )
+            submitted = st.form_submit_button("Add task")
+
+        if submitted:
+            if not title.strip():
+                st.error("Enter a task name.")
+            else:
+                add_task_to_json(
+                    "tasks.json",
+                    title.strip(),
+                    course_code,
+                    datetime.combine(due_date, due_time),
+                    estimated_hours
+                )
+                get_tasks.clear()
+                st.success("Task added.")
+                st.rerun()
 
     remaining_tasks = sorted(
         (

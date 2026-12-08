@@ -50,3 +50,27 @@ def load_tasks_from_json(file_path):
         tasks.append(task)
 
     return tasks
+
+
+def add_task_to_json(file_path, title, course_code, due_date, estimated_hours):
+    with open(file_path, 'r') as file:
+        data = json.load(file)
+
+    existing_ids = {item['task_id'] for item in data}
+    task_number = 1
+    while f"T{task_number:02d}" in existing_ids:
+        task_number += 1
+
+    new_task = {
+        "task_id": f"T{task_number:02d}",
+        "title": title,
+        "course_code": course_code,
+        "due_date": due_date.strftime("%Y-%m-%d %H:%M"),
+        "estimated_hours": float(estimated_hours),
+        "percent_complete": 0.0
+    }
+    data.append(new_task)
+
+    with open(file_path, 'w') as file:
+        json.dump(data, file, indent=2)
+        file.write('\n')
