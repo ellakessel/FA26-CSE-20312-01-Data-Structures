@@ -33,7 +33,7 @@ st.markdown("""
     .stApp h1,
     .stApp h2,
     .stApp h3 {
-        color: #24324A !important;
+        color: #202FBA !important;
     }
 
     div[data-testid="stMetric"] {
@@ -188,7 +188,7 @@ elif page == "My Tasks":
                         font-weight: 700;
                         margin: 6px 0;
                     ">{escape(task.title)}</div>
-                    <div style="color: #596579;">
+                    <div style="color: #1B0C75">
                         Due {task.due_date.strftime("%b %d, %Y")} ·
                         {task.estimated_hours:g} estimated hours ·
                         {progress * 100:.0f}% complete
@@ -223,7 +223,7 @@ elif page == "My Tasks":
                         border-radius: 10px;
                         padding: 14px 18px;
                         margin: 10px 0;
-                        color: #596579;
+                        color: #1B0C75;
                     ">
                         <strong>{escape(task.title)}</strong>
                         <span> · {escape(task.course_code)} · Completed</span>
