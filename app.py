@@ -1,403 +1,298 @@
-from html import escape
+"""Desktop task manager built with Tkinter."""
+
 import calendar
-from datetime import datetime, time
+import json
+from datetime import datetime
+import math
+from pathlib import Path
+import tkinter as tk
+from tkinter import messagebox, ttk
 
-import streamlit as st
-from data_loader import add_task_to_json, load_tasks_from_json
-from min_heap import MinHeap
 from course_colors import COURSE_COLOR_MAP, get_course_color
+from data_loader import add_task_to_json, load_tasks_from_json
 
-# -------------------------
-# PAGE CONFIGURATION
-# -------------------------
 
-st.set_page_config(
-    page_title="Workload Canvas",
-    layout="wide"
-)
+TASKS_FILE = Path(__file__).with_name("tasks.json")
 
-# -------------------------
-# CUSTOM STYLING
-# -------------------------
 
-st.markdown("""
-<style>
-    .stApp {
-        background-color: #F7F8FC;
-    }
+class WorkloadApp:
+    def __init__(self, root):
+        self.root = root
+        self.ready = False
+        self.root.title("ND Task Manager")
+        self.root.geometry("1100x760")
+        self.root.minsize(800, 600)
+        self.root.configure(bg="#F7F8FC")
+        self.calendar_month = (datetime.now().year, datetime.now().month)
 
-    h1, h2, h3, h4, h5, h6,
-    [data-testid="stHeading"] h1,
-    [data-testid="stHeading"] h2,
-    [data-testid="stHeading"] h3,
-    .stApp h1,
-    .stApp h2,
-    .stApp h3 {
-        color: #202FBA !important;
-    }
+        try:
+            self.tasks = load_tasks_from_json(TASKS_FILE)
+        except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
+            messagebox.showerror("Could not load tasks", str(error), parent=root)
+            root.destroy()
+            return
 
-    div[data-testid="stMetric"] {
-        background-color: white;
-        padding: 20px;
-        border-radius: 12px;
-        border: 1px solid #E5E7EB;
-    }
-</style>
-""", unsafe_allow_html=True)
+        self.ready = True
+        self.style = ttk.Style(root)
+        self.style.configure("Treeview", rowheight=32)
+        self.style.configure("Treeview.Heading", font=("TkDefaultFont", 10, "bold"))
 
-# SIDEBAR
+        header = ttk.Frame(root, padding=(24, 20, 24, 12))
+        header.pack(fill="x")
+        ttk.Label(header, text="ND Task Manager", font=("TkDefaultFont", 20, "bold")).pack(
+            side="left"
+        )
+        ttk.Button(header, text="Tasks", command=self.show_tasks).pack(
+            side="right", padx=(8, 0)
+        )
+        ttk.Button(header, text="Calendar", command=self.show_calendar).pack(
+            side="right"
+        )
 
-st.sidebar.title("ND Task Manager")
-st.sidebar.caption("Academic workspace")
+        self.content = ttk.Frame(root, padding=(24, 8, 24, 24))
+        self.content.pack(fill="both", expand=True)
+        self.show_tasks()
 
-page = st.sidebar.radio(
-    "Navigation",
-    ["Dashboard", "My Tasks", "Calendar", "Analytics"]
-)
+    def _clear_content(self):
+        for child in self.content.winfo_children():
+            child.destroy()
 
-# LOAD TASKS
-@st.cache_data
-def get_tasks():
-    return load_tasks_from_json("tasks.json")
+    def _refresh_tasks(self):
+        try:
+            self.tasks = load_tasks_from_json(TASKS_FILE)
+        except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
+            messagebox.showerror("Could not load tasks", str(error), parent=self.root)
+            return False
+        return True
 
-tasks = get_tasks()
+    def show_tasks(self):
+        self._clear_content()
+        heading = ttk.Frame(self.content)
+        heading.pack(fill="x", pady=(0, 14))
+        ttk.Label(heading, text="My Tasks", font=("TkDefaultFont", 18, "bold")).pack(
+            side="left"
+        )
+        ttk.Button(heading, text="Add task", command=self.show_add_task).pack(
+            side="right"
+        )
 
-# Dashboard page
+        columns = ("task", "course", "due", "urgency", "progress")
+        table = ttk.Treeview(self.content, columns=columns, show="headings")
+        table.heading("task", text="Task")
+        table.heading("course", text="Course")
+        table.heading("due", text="Due")
+        table.heading("urgency", text="Urgency")
+        table.heading("progress", text="Complete")
+        table.column("task", width=380)
+        table.column("course", width=130, stretch=False)
+        table.column("due", width=190, stretch=False)
+        table.column("urgency", width=110, anchor="center", stretch=False)
+        table.column("progress", width=110, anchor="center", stretch=False)
 
-if page == "Dashboard":
+        scrollbar = ttk.Scrollbar(self.content, orient="vertical", command=table.yview)
+        table.configure(yscrollcommand=scrollbar.set)
+        table.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
 
-    st.title("Fall Semester Overview")
-    st.write("Here's what's happening with your workload.")
+        for task in sorted(self.tasks, key=lambda item: item.calc_urgency(), reverse=True):
+            color = get_course_color(task.course_code)
+            table.tag_configure(task.task_id, foreground=color)
+            table.insert(
+                "",
+                "end",
+                iid=task.task_id,
+                values=(
+                    task.title,
+                    task.course_code,
+                    task.due_date.strftime("%b %d, %Y %H:%M"),
+                    f"{task.calc_urgency():.2f}",
+                    f"{min(max(task.percent_complete, 0), 1):.0%}",
+                ),
+                tags=(task.task_id,),
+            )
 
-    completed = [t for t in tasks if t.is_completed()]
-    remaining = [t for t in tasks if not t.is_completed()]
+    def show_add_task(self):
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Add a task")
+        dialog.transient(self.root)
+        dialog.resizable(False, False)
+        dialog.grab_set()
 
-    # Summary metrics
-    col1, col2, col3 = st.columns(3)
+        form = ttk.Frame(dialog, padding=20)
+        form.pack(fill="both", expand=True)
 
-    col1.metric("Total Assignments", len(tasks))
-    col2.metric("Completed", len(completed))
-    col3.metric("Remaining", len(remaining))
+        ttk.Label(form, text="Task name").grid(row=0, column=0, sticky="w", pady=6)
+        title_entry = ttk.Entry(form, width=34)
+        title_entry.grid(row=0, column=1, sticky="ew", pady=6)
 
-    st.divider()
+        ttk.Label(form, text="Class").grid(row=1, column=0, sticky="w", pady=6)
+        course_codes = sorted(code for code in COURSE_COLOR_MAP if code != "DEFAULT")
+        course_picker = ttk.Combobox(
+            form, values=course_codes, state="readonly", width=31
+        )
+        course_picker.grid(row=1, column=1, sticky="ew", pady=6)
+        if course_codes:
+            course_picker.current(0)
 
-    # Priority section
-    st.subheader("Highest Priority Tasks")
+        now = datetime.now()
+        ttk.Label(form, text="Due date (YYYY-MM-DD)").grid(
+            row=2, column=0, sticky="w", pady=6
+        )
+        date_entry = ttk.Entry(form, width=34)
+        date_entry.insert(0, now.strftime("%Y-%m-%d"))
+        date_entry.grid(row=2, column=1, sticky="ew", pady=6)
 
-    heap = MinHeap()
+        ttk.Label(form, text="Due time (HH:MM)").grid(
+            row=3, column=0, sticky="w", pady=6
+        )
+        time_entry = ttk.Entry(form, width=34)
+        time_entry.insert(0, "23:59")
+        time_entry.grid(row=3, column=1, sticky="ew", pady=6)
 
-    for task in remaining:
-        heap.push(task.calc_urgency(), task)
+        ttk.Label(form, text="Estimated hours").grid(
+            row=4, column=0, sticky="w", pady=6
+        )
+        hours_entry = ttk.Entry(form, width=34)
+        hours_entry.insert(0, "1.0")
+        hours_entry.grid(row=4, column=1, sticky="ew", pady=6)
 
-    count = 0
+        def save_task():
+            title = title_entry.get().strip()
+            if not title:
+                messagebox.showerror("Invalid task", "Enter a task name.", parent=dialog)
+                return
 
-    while not heap.is_empty() and count < 5:
-
-        urgency, task = heap.pop_min()
-
-        with st.container(border=True):
-            col1, col2 = st.columns([3, 1])
-
-            with col1:
-                st.markdown(f"**{task.title}**")
-                st.caption(task.course_code)
-
-            st.progress(min(max(task.percent_complete, 0), 1))
-
-        count += 1
-
-# My tasks
-
-elif page == "My Tasks":
-
-    st.title("My To-Do Stack")
-    st.write("Your most urgent assignments are at the top.")
-
-    with st.expander("Add a task", expanded=False):
-        with st.form("add_task_form"):
-            title = st.text_input("Task name")
-            course_code = st.selectbox(
-                "Class",
-                sorted(
-                    code for code in COURSE_COLOR_MAP
-                    if code != "DEFAULT"
+            try:
+                due_date = datetime.strptime(
+                    f"{date_entry.get().strip()} {time_entry.get().strip()}",
+                    "%Y-%m-%d %H:%M",
                 )
-            )
-            due_date = st.date_input("Due date")
-            due_time = st.time_input("Due time", value=time(23, 59))
-            estimated_hours = st.number_input(
-                "Estimated hours",
-                min_value=0.25,
-                value=1.0,
-                step=0.25
-            )
-            submitted = st.form_submit_button("Add task")
+                estimated_hours = float(hours_entry.get())
+                if not math.isfinite(estimated_hours) or estimated_hours <= 0:
+                    raise ValueError("Estimated hours must be a positive number.")
+                if not course_picker.get():
+                    raise ValueError("Choose a class.")
+            except ValueError as error:
+                messagebox.showerror("Invalid task details", str(error), parent=dialog)
+                return
 
-        if submitted:
-            if not title.strip():
-                st.error("Enter a task name.")
-            else:
+            try:
                 add_task_to_json(
-                    "tasks.json",
-                    title.strip(),
-                    course_code,
-                    datetime.combine(due_date, due_time),
-                    estimated_hours
+                    TASKS_FILE,
+                    title,
+                    course_picker.get(),
+                    due_date,
+                    estimated_hours,
                 )
-                get_tasks.clear()
-                st.success("Task added.")
-                st.rerun()
+            except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
+                messagebox.showerror("Could not save task", str(error), parent=dialog)
+                return
 
-    remaining_tasks = sorted(
-        (
-            (task, task.calc_urgency())
-            for task in tasks
-            if not task.is_completed()
-        ),
-        key=lambda item: item[1],
-        reverse=True
-    )
-    completed_tasks = [
-        task for task in tasks if task.is_completed()
-    ]
+            if self._refresh_tasks():
+                dialog.destroy()
+                self.show_tasks()
 
-    if not tasks:
-        st.info("You don't have any assignments yet.")
-    else:
-        for position, (task, urgency) in enumerate(remaining_tasks, start=1):
-            course_color = get_course_color(task.course_code)
-            progress = min(max(task.percent_complete, 0), 1)
+        buttons = ttk.Frame(form)
+        buttons.grid(row=5, column=0, columnspan=2, sticky="e", pady=(14, 0))
+        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(
+            side="right", padx=(8, 0)
+        )
+        ttk.Button(buttons, text="Save task", command=save_task).pack(side="right")
+        title_entry.focus_set()
 
-            st.markdown(
-                f"""
-                <div style="
-                    background: {course_color}14;
-                    border: 1px solid {course_color}55;
-                    border-left: 8px solid {course_color};
-                    border-radius: 12px;
-                    padding: 18px 22px;
-                    margin: 12px 0;
-                ">
-                    <div style="color: {course_color}; font-weight: 700;">
-                        #{position} · {escape(task.course_code)} ·
-                        Urgency {urgency:.2f}
-                    </div>
-                    <div style="
-                        color: #24324A;
-                        font-size: 1.2rem;
-                        font-weight: 700;
-                        margin: 6px 0;
-                    ">{escape(task.title)}</div>
-                    <div style="color: #1B0C75">
-                        Due {task.due_date.strftime("%b %d, %Y")} ·
-                        {task.estimated_hours:g} estimated hours ·
-                        {progress * 100:.0f}% complete
-                    </div>
-                    <div style="
-                        background: #FFFFFF;
-                        border-radius: 999px;
-                        height: 8px;
-                        margin-top: 12px;
-                        overflow: hidden;
-                    ">
-                        <div style="
-                            background: {course_color};
-                            height: 100%;
-                            width: {progress * 100:.0f}%;
-                        "></div>
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
+    def show_calendar(self):
+        self._clear_content()
+        year, month = self.calendar_month
+        navigation = ttk.Frame(self.content)
+        navigation.pack(fill="x", pady=(0, 14))
+        ttk.Button(navigation, text="‹ Previous", command=self._previous_month).pack(
+            side="left"
+        )
+        ttk.Label(
+            navigation,
+            text=f"{calendar.month_name[month]} {year}",
+            font=("TkDefaultFont", 18, "bold"),
+        ).pack(side="left", expand=True)
+        ttk.Button(navigation, text="Today", command=self._current_month).pack(
+            side="right", padx=(8, 0)
+        )
+        ttk.Button(navigation, text="Next ›", command=self._next_month).pack(
+            side="right"
+        )
 
-        if completed_tasks:
-            st.subheader("Completed")
-            for task in completed_tasks:
-                course_color = get_course_color(task.course_code)
-                st.markdown(
-                    f"""
-                    <div style="
-                        background: #F3F4F6;
-                        border-left: 6px solid {course_color};
-                        border-radius: 10px;
-                        padding: 14px 18px;
-                        margin: 10px 0;
-                        color: #1B0C75;
-                    ">
-                        <strong>{escape(task.title)}</strong>
-                        <span> · {escape(task.course_code)} · Completed</span>
-                    </div>
-                    """,
-                    unsafe_allow_html=True
+        grid = ttk.Frame(self.content)
+        grid.pack(fill="both", expand=True)
+        for column, weekday in enumerate(("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")):
+            grid.columnconfigure(column, weight=1, uniform="weekday")
+            ttk.Label(
+                grid, text=weekday, anchor="center", font=("TkDefaultFont", 10, "bold")
+            ).grid(row=0, column=column, sticky="ew", padx=2, pady=(0, 4))
+
+        month_weeks = calendar.Calendar(firstweekday=6).monthdayscalendar(year, month)
+        for row, week in enumerate(month_weeks, start=1):
+            grid.rowconfigure(row, weight=1, uniform="week")
+            for column, day_number in enumerate(week):
+                cell = tk.Frame(
+                    grid,
+                    bg="white" if day_number else "#EEF0F5",
+                    highlightbackground="#D9DEE8",
+                    highlightthickness=1,
+                    padx=6,
+                    pady=5,
                 )
+                cell.grid(row=row, column=column, sticky="nsew", padx=2, pady=2)
+                if not day_number:
+                    continue
 
-# Calendar page
+                date = datetime(year, month, day_number).date()
+                tk.Label(
+                    cell,
+                    text=str(day_number),
+                    bg=cell["bg"],
+                    fg="#111827",
+                    font=("TkDefaultFont", 10, "bold"),
+                    anchor="w",
+                ).pack(fill="x")
 
-elif page == "Calendar":
-    st.title("Assignment Calendar")
-    st.write("View assignments by their due date.")
+                day_tasks = sorted(
+                    (task for task in self.tasks if task.due_date.date() == date),
+                    key=lambda task: task.due_date,
+                )
+                for task in day_tasks:
+                    tk.Label(
+                        cell,
+                        text=f"{task.due_date:%H:%M} {task.title}",
+                        bg=cell["bg"],
+                        fg=get_course_color(task.course_code),
+                        anchor="w",
+                        justify="left",
+                        wraplength=125,
+                    ).pack(fill="x", pady=(3, 0))
 
-    if "calendar_month" not in st.session_state:
+    def _change_month(self, offset):
+        year, month = self.calendar_month
+        month_index = year * 12 + month - 1 + offset
+        self.calendar_month = (month_index // 12, month_index % 12 + 1)
+        self.show_calendar()
+
+    def _previous_month(self):
+        self._change_month(-1)
+
+    def _next_month(self):
+        self._change_month(1)
+
+    def _current_month(self):
         today = datetime.now()
-        st.session_state.calendar_month = (today.year, today.month)
+        self.calendar_month = (today.year, today.month)
+        self.show_calendar()
 
-    year, month = st.session_state.calendar_month
 
-    col_prev, col_today, col_next = st.columns([1, 1, 1])
-    with col_prev:
-        if st.button("‹ Previous", use_container_width=True):
-            month_index = year * 12 + month - 1
-            month_index -= 1
-            st.session_state.calendar_month = (
-                month_index // 12,
-                month_index % 12 + 1
-            )
-            st.rerun()
-    with col_today:
-        if st.button("Today", use_container_width=True):
-            today = datetime.now()
-            st.session_state.calendar_month = (today.year, today.month)
-            st.rerun()
-    with col_next:
-        if st.button("Next ›", use_container_width=True):
-            month_index = year * 12 + month - 1
-            month_index += 1
-            st.session_state.calendar_month = (
-                month_index // 12,
-                month_index % 12 + 1
-            )
-            st.rerun()
+def main():
+    root = tk.Tk()
+    app = WorkloadApp(root)
+    if app.ready:
+        root.mainloop()
 
-    st.subheader(calendar.month_name[month] + f" {year}")
 
-    st.markdown("""
-    <style>
-        .calendar-weekdays, .calendar-week {
-            display: grid;
-            grid-template-columns: repeat(7, minmax(0, 1fr));
-            gap: 6px;
-        }
-        .calendar-weekdays {
-            margin-bottom: 6px;
-            color: #596579;
-            font-weight: 700;
-            text-align: center;
-        }
-        .calendar-week {
-            margin-bottom: 6px;
-        }
-        .calendar-day, .calendar-empty {
-            min-height: 118px;
-            border-radius: 10px;
-            padding: 8px;
-            background: white;
-            border: 1px solid #E5E7EB;
-            overflow: hidden;
-        }
-        .calendar-empty {
-            background: #F2F4F8;
-            border-color: #F2F4F8;
-        }
-        .calendar-day.today {
-            border: 2px solid #1f77b4;
-        }
-        .calendar-date {
-            color: #24324A;
-            font-weight: 700;
-            margin-bottom: 6px;
-        }
-        .calendar-event {
-            border-left: 4px solid;
-            border-radius: 5px;
-            padding: 5px 6px;
-            margin: 4px 0;
-            font-size: 0.78rem;
-            line-height: 1.2;
-            background: #F7F8FC;
-        }
-    </style>
-    """, unsafe_allow_html=True)
-
-    weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-    st.markdown(
-        '<div class="calendar-weekdays">' +
-        "".join(f"<div>{day}</div>" for day in weekdays) +
-        "</div>",
-        unsafe_allow_html=True
-    )
-
-    today = datetime.now().date()
-    month_calendar = calendar.Calendar(firstweekday=6).monthdatescalendar(year, month)
-
-    for week in month_calendar:
-        cells = []
-        for day in week:
-            if day.month != month:
-                cells.append('<div class="calendar-empty"></div>')
-                continue
-
-            day_tasks = sorted(
-                (task for task in tasks if task.due_date.date() == day),
-                key=lambda task: task.due_date
-            )
-            today_class = " today" if day == today else ""
-            events = []
-
-            for task in day_tasks:
-                course_color = get_course_color(task.course_code)
-                events.append(
-                    '<div class="calendar-event" '
-                    f'style="border-left-color:{course_color};">'
-                    f'<strong>{escape(task.title)}</strong><br>'
-                    f'{escape(task.course_code)}'
-                    "</div>"
-                )
-
-            cells.append(
-                f'<div class="calendar-day{today_class}">'
-                f'<div class="calendar-date">{day.day}</div>'
-                + "".join(events) +
-                "</div>"
-            )
-
-        st.markdown(
-            '<div class="calendar-week">' +
-            "".join(cells) +
-            "</div>",
-            unsafe_allow_html=True
-        )
-
-# -------------------------
-# ANALYTICS
-# -------------------------
-
-elif page == "Analytics":
-
-    st.title("Workload Analytics")
-
-    st.subheader("Assignments by Course")
-
-    course_counts = {}
-
-    for task in tasks:
-        course_counts[task.course_code] = (
-            course_counts.get(task.course_code, 0) + 1
-        )
-
-    if course_counts:
-        st.bar_chart(course_counts)
-
-    st.subheader("Completion Overview")
-
-    if tasks:
-        st.bar_chart({
-            "Assignments": {
-                "Completed": len([
-                    t for t in tasks if t.is_completed()
-                ]),
-                "Remaining": len([
-                    t for t in tasks if not t.is_completed()
-                ])
-            }
-        })
+if __name__ == "__main__":
+    main()
