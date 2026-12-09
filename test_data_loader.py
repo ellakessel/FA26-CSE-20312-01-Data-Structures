@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
-from data_loader import add_task_to_json, load_tasks_from_json
+from data_loader import add_task_to_json, load_tasks_from_json, update_task_progress
 
 
 class TestAddTaskToJson(unittest.TestCase):
@@ -39,6 +39,37 @@ class TestAddTaskToJson(unittest.TestCase):
         self.assertEqual(tasks[-1].due_date, datetime(2026, 12, 20, 23, 59))
         self.assertEqual(tasks[-1].estimated_hours, 2.5)
         self.assertEqual(tasks[-1].percent_complete, 0.0)
+
+
+class TestUpdateTaskProgress(unittest.TestCase):
+    def test_updates_persisted_progress_and_completion_state(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            tasks_path = Path(temp_dir) / "tasks.json"
+            tasks_path.write_text(json.dumps([{
+                "task_id": "T01",
+                "title": "Project draft",
+                "course_code": "CSE20312",
+                "due_date": "2026-12-20 23:59",
+                "estimated_hours": 2.0,
+                "percent_complete": 0.0,
+            }]))
+
+            update_task_progress(tasks_path, "T01", 0.75)
+            in_progress = load_tasks_from_json(tasks_path)[0]
+            self.assertEqual(in_progress.percent_complete, 0.75)
+            self.assertFalse(in_progress.is_completed())
+
+            update_task_progress(tasks_path, "T01", 1.0)
+            completed = load_tasks_from_json(tasks_path)[0]
+            self.assertTrue(completed.is_completed())
+
+    def test_rejects_out_of_range_progress(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            tasks_path = Path(temp_dir) / "tasks.json"
+            tasks_path.write_text("[]")
+
+            with self.assertRaises(ValueError):
+                update_task_progress(tasks_path, "T01", 1.1)
 
 
 if __name__ == "__main__":

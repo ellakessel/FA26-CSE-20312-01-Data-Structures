@@ -1,18 +1,24 @@
-# Makefile for Project
+# Makefile for the task manager
 
-# Default target runs tests first, then generates the workload canvas
-make: test run
+ifeq ($(OS),Windows_NT)
+PYTHON ?= py -3
+else
+PYTHON ?= python3
+endif
+
+.DEFAULT_GOAL := test
 
 # Run the desktop task manager
 run:
-	python3 main.py
+	$(PYTHON) main.py
 
 # Discover and run all unittest files (e.g., test_min_heap.py)
 test:
-	python3 -m unittest discover -s . -p "test_*.py"
+	$(PYTHON) -m unittest discover -s . -p "test_*.py"
 
-# Clean up temporary Python cache files
+# Remove generated Python bytecode without deleting tracked files.
 clean:
-	rm -rf __pycache__ *.pyc
+	$(PYTHON) -c "import pathlib, subprocess; tracked = set(subprocess.check_output(['git', 'ls-files', '-z']).decode().split('\0')); [p.unlink() for p in pathlib.Path('.').rglob('*.pyc') if '.git' not in p.parts and p.as_posix().lstrip('./') not in tracked]"
 
 .PHONY: all run test clean
+all: test

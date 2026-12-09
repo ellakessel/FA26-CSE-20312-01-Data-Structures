@@ -3,21 +3,16 @@ min_heap.py
 custom Min-Heap implentation
 """
 
-def parent_index(i: int) -> int: 
+def _parent_index(i: int) -> int: 
     if i <= 0:
         return 0
     return (i - 1) // 2
 
-def left_child_index(i: int) -> int:
+def _left_child_index(i: int) -> int:
     return 2 * i + 1
 
-def right_child_index(i: int) ->int:
+def _right_child_index(i: int) ->int:
     return 2 * i + 2
-
-def calculate_urgency(estimated_hours: float, percent_complete: float, hours_remaining: float) -> float:
-    work_remaining = float(estimated_hours) * (1.0 - float(percent_complete))
-    hours_remaining = max(float(hours_remaining), 0.1)
-    return work_remaining / hours_remaining
 
 class MinHeap:
     def __init__(self):
@@ -47,7 +42,7 @@ class MinHeap:
 
     def _percolate_up(self, index: int):
         while index > 0:
-            parent = parent_index(index)
+            parent = _parent_index(index)
             if self.heap[index][0] < self.heap[parent][0]:
                 self.heap[index], self.heap[parent] = self.heap[parent], self.heap[index]
                 index = parent
@@ -56,8 +51,8 @@ class MinHeap:
 
     def _percolate_down(self, index: int):
         while True:
-            left_child = left_child_index(index)
-            right_child = right_child_index(index)
+            left_child = _left_child_index(index)
+            right_child = _right_child_index(index)
             smallest = index
 
             if (left_child < len(self.heap) and

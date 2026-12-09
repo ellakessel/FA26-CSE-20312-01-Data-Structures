@@ -1,5 +1,5 @@
 # FA26-CSE-20312-01-Data-Structures
-
+## ND Task Manager
 ## Run the desktop app
 
 Run `python3 main.py` from the project directory in a desktop environment. The

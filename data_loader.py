@@ -1,11 +1,14 @@
 """
 data_loader.py
 Reads files and creates Task objects from the data.
-Uses Urgency Scote to prioritize tasks in a Min-Heap.
+Add or edits tasks in the JSON file.
+Uses Urgency Score to prioritize tasks
 """
 
 import json
+import math
 from datetime import datetime
+
 
 class Task:
     def __init__(self, task_id, title, course_code, due_date, estimated_hours, percent_complete=0.0):
@@ -70,6 +73,26 @@ def add_task_to_json(file_path, title, course_code, due_date, estimated_hours):
         "percent_complete": 0.0
     }
     data.append(new_task)
+
+    with open(file_path, 'w') as file:
+        json.dump(data, file, indent=2)
+        file.write('\n')
+
+
+def update_task_progress(file_path, task_id, percent_complete):
+    percent_complete = float(percent_complete)
+    if not math.isfinite(percent_complete) or not 0.0 <= percent_complete <= 1.0:
+        raise ValueError("Progress must be between 0 and 1.")
+
+    with open(file_path, 'r') as file:
+        data = json.load(file)
+
+    for item in data:
+        if item['task_id'] == task_id:
+            item['percent_complete'] = percent_complete
+            break
+    else:
+        raise KeyError(f"Task {task_id} was not found.")
 
     with open(file_path, 'w') as file:
         json.dump(data, file, indent=2)
