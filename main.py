@@ -1,4 +1,4 @@
-"""Launch the desktop task manager."""
+"""Launch the desktop task manager"""
 
 from app import main
 
