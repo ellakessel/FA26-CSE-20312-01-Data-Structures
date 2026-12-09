@@ -20,4 +20,4 @@ due time, and estimated hours. New tasks appear in the task list and calendar. U
 
 *data_loader.py* Reads files and creates Task objects from the data. Add or edits tasks in the JSON file. Uses Urgency Score to prioritize tasks
 
-*main.py* launces the desktop manager
+*main.py* launches the desktop manager
