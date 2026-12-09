@@ -3,7 +3,7 @@
       "task_id": "T01",
       "title": "RA24",  
       "course_code": "CSE20110",
-      "due_date": "2026-12-02 23:59",
+      "due_date": "2026-12-20 23:59",
       "estimated_hours": 1.0,
       "percent_complete": 0.00
     },
@@ -11,7 +11,7 @@
       "task_id": "T02",
       "title": "Pre-Class Quiz for Class 38",  
       "course_code": "PHYS10320",
-      "due_date": "2026-12-04 08:00",
+      "due_date": "2026-12-12 08:00",
       "estimated_hours": 1.0,
       "percent_complete": 0.00
     },
@@ -19,7 +19,7 @@
       "task_id": "T03",
       "title": "Homework #13",  
       "course_code": "PHYS10320",
-      "due_date": "2026-12-04 23:59",
+      "due_date": "2026-12-15 23:59",
       "estimated_hours": 10.0,
       "percent_complete": 0.00
     }

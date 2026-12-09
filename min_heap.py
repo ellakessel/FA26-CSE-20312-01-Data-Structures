@@ -2,7 +2,6 @@
 min_heap.py
 custom Min-Heap implentation
 """
-from turtle import lt
 
 def parent_index(i: int) -> int: 
     if i <= 0:
@@ -14,6 +13,11 @@ def left_child_index(i: int) -> int:
 
 def right_child_index(i: int) ->int:
     return 2 * i + 2
+
+def calculate_urgency(estimated_hours: float, percent_complete: float, hours_remaining: float) -> float:
+    work_remaining = float(estimated_hours) * (1.0 - float(percent_complete))
+    hours_remaining = max(float(hours_remaining), 0.1)
+    return work_remaining / hours_remaining
 
 class MinHeap:
     def __init__(self):
@@ -36,8 +40,9 @@ class MinHeap:
             raise IndexError("Heap is empty.")
         min_item = self.heap[0]
         last_item = self.heap.pop()
-        self.heap[0] = last_item
-        self._percolate_down(0)
+        if self.heap:
+            self.heap[0] = last_item
+            self._percolate_down(0)
         return min_item
 
     def _percolate_up(self, index: int):
