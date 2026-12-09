@@ -1,26 +1,30 @@
 import unittest
-from min_heap import parent_index, left_child_index, right_child_index, calculate_urgency
 
 from datetime import datetime
 
 from data_loader import Task
-from min_heap import MinHeap, parent_index, left_child_index, right_child_index, calculate_urgency
+from min_heap import (
+    MinHeap,
+    _left_child_index,
+    _parent_index,
+    _right_child_index,
+)
 
 
 class TestMinHeapUtils(unittest.TestCase):
     def test_parent_index(self):
         """Test parent index calculation."""
-        self.assertEqual(parent_index(1), 0)
-        self.assertEqual(parent_index(2), 0)
-        self.assertEqual(parent_index(3), 1)
-        self.assertEqual(parent_index(4), 1)
+        self.assertEqual(_parent_index(1), 0)
+        self.assertEqual(_parent_index(2), 0)
+        self.assertEqual(_parent_index(3), 1)
+        self.assertEqual(_parent_index(4), 1)
 
     def test_child_indices(self):
         """Test left and right child index calculations."""
-        self.assertEqual(left_child_index(0), 1)
-        self.assertEqual(right_child_index(0), 2)
-        self.assertEqual(left_child_index(1), 3)
-        self.assertEqual(right_child_index(1), 4)
+        self.assertEqual(_left_child_index(0), 1)
+        self.assertEqual(_right_child_index(0), 2)
+        self.assertEqual(_left_child_index(1), 3)
+        self.assertEqual(_right_child_index(1), 4)
 
 
 class TestTaskPriority(unittest.TestCase):

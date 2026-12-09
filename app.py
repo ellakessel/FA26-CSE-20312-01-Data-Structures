@@ -18,6 +18,7 @@ ICON_FILE = Path(__file__).parent / "assets" / "nd_task_manager_icon.png"
 
 
 class WorkloadApp:
+    #initializes window and sets up task view
     def __init__(self, root):
         self.root = root
         self.ready = False
@@ -26,8 +27,9 @@ class WorkloadApp:
         self.root.minsize(800, 600)
         self.root.configure(bg="#EDF2F4")
         self.calendar_month = (datetime.now().year, datetime.now().month)
+        #keep completed tasks collapsed by default
         self.completed_tasks_expanded = False
-
+        #loads icon
         try:
             self.app_icon = tk.PhotoImage(file=str(ICON_FILE))
             self.title_icon = self.app_icon.subsample(2, 2)
@@ -36,7 +38,7 @@ class WorkloadApp:
             messagebox.showerror("Could not load app icon", str(error), parent=root)
             root.destroy()
             return
-
+        #loads tasks from json file
         try:
             self.tasks = load_tasks_from_json(TASKS_FILE)
         except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
@@ -45,7 +47,7 @@ class WorkloadApp:
             return
 
         self.ready = True
-
+        #sets up header and content frames
         header = ttk.Frame(root, padding=(24, 20, 24, 12))
         header.pack(fill="x")
         title_box = tk.Frame(
@@ -76,12 +78,15 @@ class WorkloadApp:
 
         self.content = ttk.Frame(root, padding=(24, 8, 24, 24))
         self.content.pack(fill="both", expand=True)
+        #calls show_tasks to display tasks on the GUI
         self.show_tasks()
 
+    #removes current window
     def _clear_content(self):
         for child in self.content.winfo_children():
             child.destroy()
 
+    #refreshes tasks from the JSON file for after edits
     def _refresh_tasks(self):
         try:
             self.tasks = load_tasks_from_json(TASKS_FILE)
@@ -90,6 +95,7 @@ class WorkloadApp:
             return False
         return True
 
+    #draws tasks lists
     def show_tasks(self):
         self._clear_content()
         heading = ttk.Frame(self.content)
@@ -124,6 +130,7 @@ class WorkloadApp:
             lambda event: task_canvas.itemconfigure(task_window, width=event.width),
         )
 
+        #sorts between completed and non-completed
         task_heap = MinHeap()
         completed_tasks = []
         for task in self.tasks:
@@ -138,6 +145,7 @@ class WorkloadApp:
             active_tasks.append(task)
         active_tasks.reverse()
 
+        #draws task cards based on course color and urgency score
         def add_task_card(task, parent):
             course_color = get_course_color(task.course_code)
             task_block = tk.Frame(
@@ -206,7 +214,7 @@ class WorkloadApp:
                     task.task_id, progress_value.get()
                 ),
             ).pack(side="left")
-
+            #complete task button only shows for non-completed tasks
             if not task.is_completed():
                 ttk.Button(
                     progress_row,

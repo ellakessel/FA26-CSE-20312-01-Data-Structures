@@ -1,7 +1,8 @@
 """
 data_loader.py
 Reads files and creates Task objects from the data.
-Uses Urgency Scote to prioritize tasks in a Min-Heap.
+Add or edits tasks in the JSON file.
+Uses Urgency Score to prioritize tasks
 """
 
 import json
